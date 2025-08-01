@@ -1,0 +1,17 @@
+name: PureVanish
+version: ${version}
+description: Vanish from sight
+main: ${group}.PureVanishPlugin
+author: PureGero
+website: https://github.com/PureGero/pure-vanish
+api-version: 1.20
+folia-supported: true
+commands:
+  vanish:
+    description: Vanish from sight
+    permission: purevanish.vanish
+permissions:
+  purevanish.vanish:
+    default: op
+  purevanish.seevanished:
+    default: op
