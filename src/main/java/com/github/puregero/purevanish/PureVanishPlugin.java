@@ -12,9 +12,16 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffectType;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 public class PureVanishPlugin extends JavaPlugin implements Listener {
 
@@ -24,17 +31,75 @@ public class PureVanishPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         new VanishCommand(this);
 
+        this.loadVanishList();
+
         Bukkit.getPluginManager().registerEvents(this, this);
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             this.addInterceptor(player);
         }
+
+        Bukkit.getAsyncScheduler().runAtFixedRate(this, t -> this.saveVanishList(), 5, 5, TimeUnit.MINUTES);
     }
 
     @Override
     public void onDisable() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             this.removeIntercepter(player);
+        }
+
+        this.saveVanishList();
+    }
+
+    private Path getVanishFilePath() {
+        return this.getDataFolder().toPath().resolve("vanished.csv");
+    }
+
+    private void loadVanishList() {
+        Path path = this.getVanishFilePath();
+        if (!Files.exists(path)) {
+            Path oldPath = path.resolveSibling(path.getFileName() + ".old");
+            if (Files.exists(oldPath)) {
+                path = oldPath;
+            }
+        }
+        try (BufferedReader lineReader = Files.newBufferedReader(path)) {
+            String line;
+            while ((line = lineReader.readLine()) != null) {
+                try {
+                    if (line.isBlank()) continue;
+                    this.vanishedPlayers.add(UUID.fromString(line));
+                } catch (Exception e) {
+                    this.getLogger().warning("Could not parse UUID: " + line);
+                    e.printStackTrace();
+                }
+            }
+        } catch (FileNotFoundException e) {
+            // Ignore
+        } catch (IOException e) {
+            this.getLogger().severe("Could not load vanish list!");
+            e.printStackTrace();
+        }
+    }
+
+    private void saveVanishList() {
+        try {
+            Files.createDirectories(this.getDataFolder().toPath());
+            Path path = this.getVanishFilePath();
+            Path oldPath = path.resolveSibling(path.getFileName() + ".old");
+            Path newPath = path.resolveSibling(path.getFileName() + ".new." + (System.currentTimeMillis() ^ Thread.currentThread().threadId()));
+            try (BufferedWriter lineWriter = Files.newBufferedWriter(newPath)) {
+                for (UUID uuid : this.vanishedPlayers) {
+                    lineWriter.write(uuid.toString());
+                    lineWriter.newLine();
+                }
+            }
+            if (Files.exists(path)) Files.move(path, oldPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            Files.move(newPath, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            if (Files.exists(oldPath)) Files.delete(oldPath);
+        } catch (IOException e) {
+            this.getLogger().severe("Could not save vanish list!");
+            e.printStackTrace();
         }
     }
 
@@ -54,14 +119,14 @@ public class PureVanishPlugin extends JavaPlugin implements Listener {
         this.addInterceptor(event.getPlayer());
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        if (this.isVanished(event.getPlayer().getUniqueId())) {
-            this.vanishedPlayers.remove(event.getPlayer().getUniqueId());
-            event.getPlayer().removePotionEffect(PotionEffectType.INVISIBILITY);
-            event.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
-        }
-    }
+//    @EventHandler
+//    public void onQuit(PlayerQuitEvent event) {
+//        if (this.isVanished(event.getPlayer().getUniqueId())) {
+//            this.vanishedPlayers.remove(event.getPlayer().getUniqueId());
+//            event.getPlayer().removePotionEffect(PotionEffectType.INVISIBILITY);
+//            event.getPlayer().removePotionEffect(PotionEffectType.GLOWING);
+//        }
+//    }
 
     public boolean isVanished(UUID uuid) {
         return vanishedPlayers.contains(uuid);

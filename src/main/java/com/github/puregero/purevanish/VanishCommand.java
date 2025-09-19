@@ -25,8 +25,8 @@ public class VanishCommand implements CommandExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         Player player = (Player) sender;
         if (this.plugin.toggleVanish(player)) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 1000000, 0, true, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 1000000, 0, true, false));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, true, false));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, PotionEffect.INFINITE_DURATION, 0, true, false));
             sender.sendMessage(Component.text("You are now vanished!").color(NamedTextColor.GREEN));
         } else {
             player.removePotionEffect(PotionEffectType.INVISIBILITY);
